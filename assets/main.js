@@ -11,39 +11,28 @@
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
   /* ───────────────────────── Intro: the build ───────────────────────── */
-  // A dark title card in a gothic face. Smoke drifts through a dim world that gets darker with every
-  // letter; letters are forged one at a time, alone on screen, while the camera circles each: a
-  // crimson trace, slices of depth gathering out of the dark, then a black face glitching into
+  // A dark title card in the site's type. Smoke drifts through a dim world that gets darker with every
+  // letter; the whole word forges in one wave, left to right, while the camera tracks across it in one
+  // continuous move: a crimson trace, slices of depth gathering out of the dark, then a black face glitching into
   // place. Total black for a long beat (the name flickers once, like a bad signal). Fade up behind
   // the name, close between the i and the l, and pull back to the whole word (reading the right
   // way round), black against a cold halo. It glitches into the site's type and glides into the
   // hero headline.
 
   const HOME = { family: 'Geist', weight: 600, track: '-0.045em' };
-  const FACE = { family: 'Pirata One', weight: 400, track: '0em' };
+  const FACE = HOME;                                // the intro is built in the site's own type
   const GLOW = '0 0 .28em rgba(186,196,220,.2)';
+  const EDGE = 'rgba(205,210,222,.62)';            // the lit edge on the black faces (--edge in style.css)
   const RGB = (a, b) => `${a}em 0 rgba(214,28,48,.75), ${b}em 0 rgba(80,206,250,.5), 0 0 .28em rgba(186,196,220,.2)`;
   const NAME = 'Shailesh';
   const PERSP = 7;                                  // em; matches .intro-name perspective
   const LAYERS = finePointer ? 10 : 7;              // depth slices per letter (each is a GPU layer)
   const DD = 0.28 / LAYERS;                         // depth per slice (em)
-  const FIRST = 1500;                               // first letter settles at FIRST; the rhythm then tightens
-  const SHOT_A = 860, SHOT_B = 620;                 // gap after the first letter … before the last
+  const FIRST = 1700;                               // first letter settles at FIRST
+  const WAVE = 190;                                 // then one more every WAVE ms, left to right; all of them stay
   const DARK_IN = 600, HOLD = 1500;                 // fade to black, then total black before the last shot
   const STACK = 110, SLICE = 300, SETTLE = 240;     // build: slices spread, slice travel, face settling
   const FINAL = 3000;                               // last shot: pull back from behind the name
-  // The orbit round each letter: from [distance (em), tilt, turn, roll] to [...]. Each orbit ends
-  // near the angle the next one starts from, so the camera never has to whip round.
-  const ORBITS = [
-    [[2.8, 18, -55, -5], [3.4, 8, 22, 0]],     // S  round from the left
-    [[3.1, 38, 28, 2], [3.5, 18, -22, 0]],     // h  over the top
-    [[3.4, 6, -28, 0], [3.8, -6, 40, 3]],      // a  low, left to right
-    [[4.0, -14, 36, 2], [3.6, -6, -32, -2]],   // i  close, from below
-    [[3.2, 12, -36, -7], [3.7, 4, 28, 2]],     // l  dutch angle
-    [[3.1, 28, 32, 4], [3.6, 12, -28, 0]],     // e  high
-    [[3.6, -10, -32, -2], [3.4, 0, 36, 2]],    // s  low
-    [[3.0, 14, 40, 3], [2.8, 8, -10, 0]],      // h  last
-  ];
 
   const intro = $('#intro');
   const introName = $('#introName');
@@ -168,7 +157,7 @@
 
   // The stage: camera → dust and the word (one 3D letter per character).
   function buildStage() {
-    styleType(introName, FACE, 'var(--serif)');
+    styleType(introName, FACE, 'var(--sans)');
     introName.textContent = '';
     // Each letter is exactly as wide as its glyph, so the word lands with its real spacing.
     const probe = el('i');
@@ -235,12 +224,6 @@
       { transform: 'translateZ(.4em)', opacity: 0 },
       { transform: 'translateZ(.003em)', opacity: 1 },
     ], { duration: SETTLE + 160, delay: Math.max(0, T - SETTLE), easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
-  }
-
-  // Show or hide a whole letter (its face and every slice).
-  function light(r, from, to, delay, duration) {
-    [r.front, ...r.slices.map((x) => x.s)].forEach((e) =>
-      e.animate([{ opacity: from }, { opacity: to }], { duration, delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }));
   }
 
   // Smooth path through camera keyframes (cubic Hermite with Catmull-Rom tangents; still at both ends).
@@ -312,9 +295,9 @@
     const letters = buildStage();
     const n = letters.length;
     const at = (ms, fn) => timers.push(setTimeout(() => { if (run === introRun && !skipRequested) fn(); }, ms));
-    // The rhythm tightens as the dark closes in.
+    // One wave across the word.
     const lands = [FIRST];
-    for (let i = 1; i < n; i++) lands.push(lands[i - 1] + Math.round(lerp(SHOT_A, SHOT_B, (i - 1) / Math.max(1, n - 2))));
+    for (let i = 1; i < n; i++) lands.push(lands[i - 1] + WAVE);
     const land = (i) => lands[i];
 
     // Letter centres come from layout (unaffected by transforms).
@@ -324,14 +307,19 @@
     const iRight = letters[3].L.offsetLeft + letters[3].L.offsetWidth;
     const gapX = (iRight + letters[4].L.offsetLeft) / 2 - W / 2;
     const last = land(n - 1);
-    const blackAt = last + 260, tFinal = blackAt + DARK_IN + HOLD, end = tFinal + FINAL;
+    const blackAt = last + 1100, tFinal = blackAt + DARK_IN + HOLD, end = tFinal + FINAL;
 
-    const keys = [{ t: 0, x: cx[0] - 1.2 * lw, z: 0.8, rx: 34, ry: -75, rz: -6 }];
-    ORBITS.forEach(([[za, rxa, rya, rza], [zb, rxb, ryb, rzb]], i) => {
-      keys.push({ t: land(i) - 340, x: cx[i], z: za, rx: rxa, ry: rya, rz: rza });
-      keys.push({ t: land(i) + 180, x: cx[i], z: zb, rx: rxb, ry: ryb, rz: rzb });
-    });
-    keys.push({ t: tFinal, x: cx[n - 1], z: 2.2, rx: 6, ry: -36, rz: 0 });   // keeps drifting into the black
+    // One continuous move: in low and close on the S, tracking the wave across the word, then easing
+    // back to a three-quarter view of the whole name as the dark closes in.
+    const mid = Math.floor(n / 2);
+    const keys = [
+      { t: 0, x: cx[0] - 1.2 * lw, z: 1.6, rx: 30, ry: -62, rz: -5 },
+      { t: land(0) - 200, x: cx[0], z: 2.1, rx: 20, ry: -44, rz: -3 },
+      { t: land(mid), x: cx[mid], z: 1.7, rx: 10, ry: -18, rz: -1 },
+      { t: last, x: cx[n - 1], z: 1.5, rx: 6, ry: 12, rz: 1 },
+      { t: last + 900, x: cx[mid], z: 0.7, rx: 5, ry: 26, rz: 0 },
+      { t: tFinal, x: 0, z: 1.4, rx: 3, ry: 36, rz: 0 },   // keeps drifting into the black
+    ];
     const flow = spline(keys);
     // Last shot: behind the name. The word is mirrored for it, so seen from the back it reads the
     // right way round. Start close in the gap between the i and the l (mirrored, it sits at -gapX)
@@ -381,17 +369,14 @@
       { opacity: 0, offset: 0.7 }, { opacity: 0 },
     ], { duration: 360, delay: blackAt + DARK_IN + HOLD * 0.42 });
 
-    // The build: one letter at a time, alone on screen.
+    // The build: one wave across the word; every letter stays.
     letters.forEach((r, i) => {
       forge(r, land(i));
-      if (i < n - 1) light(r, 1, 0, land(i) + 60, 200);
       at(Math.max(0, land(i) - SETTLE - 30), () => glitch(r));            // glitches into place
-      if (i < n - 1) at(land(i) + 50, () => glitch(r, false));             // and out
       at(Math.max(0, land(i) - SETTLE - SLICE - STACK), () => decode(introFont, `${r.ch} — ${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, 300));
       at(land(i), () => setProgress((i + 1) / n));
     });
-    // In the black: every letter back, the word mirrored for the view from behind, faces lit.
-    letters.forEach((r, i) => light(r, i < n - 1 ? 0 : 1, 1, tFinal - 90, 40));
+    // In the black: the word mirrored for the view from behind, faces lit.
     at(tFinal - 90, () => {
       tiltEl.style.transition = 'none';
       tiltEl.style.setProperty('--sx', '-1');
@@ -447,6 +432,8 @@
     introName.textContent = NAME;
     if (shone) introName.style.color = '#0b0b0d';
     introName.style.textShadow = glow;
+    // The hero's first name wears the same black face and lit edge, so the glide only has to move it.
+    introName.style.webkitTextStroke = `max(1px, .009em) ${shone ? EDGE : 'transparent'}`;
     tiltEl = null;
     camEl = null;
     await document.fonts.load(fontSpec(HOME), NAME).catch(() => {});
@@ -464,10 +451,11 @@
       const s = to.width / from.width;
       const dx = to.left + to.width / 2 - (from.left + from.width / 2);
       const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const fromCS = getComputedStyle(introName), toCS = getComputedStyle(heroFirst);
       introName.animate(
         [
-          { transform: 'translate(-50%, -50%)', color: getComputedStyle(introName).color },
-          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, color: getComputedStyle(heroFirst).color },
+          { transform: 'translate(-50%, -50%)', color: fromCS.color, webkitTextStrokeColor: fromCS.webkitTextStrokeColor },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, color: toCS.color, webkitTextStrokeColor: toCS.webkitTextStrokeColor },
         ],
         { duration: dur, easing: ease, fill: 'forwards' },
       );
@@ -478,7 +466,7 @@
         { textShadow: RGB(-0.02, 0.05), translate: '.015em 0', offset: 0.1, ...st },
         { textShadow: RGB(0.03, -0.02), translate: '0 0', offset: 0.15, ...st },
         { textShadow: glow, translate: '0 0', offset: 0.2 },
-        { textShadow: '0 0 0 transparent', translate: '0 0' },
+        { textShadow: toCS.textShadow, translate: '0 0' },
       ], { duration: dur, fill: 'forwards' });
       bg.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { duration: dur, easing: ease, fill: 'forwards', delay: 80 });
       await wait(dur + 80);
@@ -491,7 +479,9 @@
     root.classList.add('hero-in');
     intro.style.display = 'none';
     introName.style.textShadow = '';
+    introName.style.webkitTextStroke = '';
     introName.style.color = '';
+    smokeLight = 1;
     introDark.getAnimations().forEach((a) => a.cancel());
     introName.getAnimations().forEach((a) => a.cancel());
     bg.getAnimations().forEach((a) => a.cancel());
@@ -540,93 +530,54 @@
   }, { rootMargin: '-45% 0px -50% 0px' });
   links.forEach((_, id) => { const s = document.getElementById(id); if (s) sectionSpy.observe(s); });
 
-  /* ───────────────────────── Reveal + scramble ───────────────────────── */
+  /* ───────────────────────── Reveal + decode ───────────────────────── */
 
   const revealer = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       e.target.classList.add('in');
-      if (e.target.classList.contains('scramble')) scramble(e.target);
+      // Section labels decode through noise, like the intro's corner text.
+      if (e.target.classList.contains('scramble') && !reduceMotion) decode(e.target, (e.target.dataset.text ||= e.target.textContent), 450);
       revealer.unobserve(e.target);
     }
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
   // Stagger siblings a little.
   $$('.bento, .timeline, .principles, .focus').forEach((group) => {
-    $$('.reveal', group).forEach((el, i) => el.style.setProperty('--d', `${Math.min(i, 8) * 0.06}s`));
+    $$('.reveal', group).forEach((el, i) => el.style.setProperty('--d', `${Math.min(i, 6) * 0.04}s`));
   });
   $$('.reveal, .scramble').forEach((el) => revealer.observe(el));
 
-  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/—#*+';
-  function scramble(el) {
-    if (reduceMotion) return;
-    const final = el.dataset.text || el.textContent;
-    el.dataset.text = final;
-    const start = performance.now();
-    const dur = 700;
-    const tick = (now) => {
-      const p = Math.min(1, (now - start) / dur);
-      const settled = Math.floor(p * final.length);
-      el.textContent = final.split('').map((ch, i) =>
-        i < settled || ch === ' ' ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0]).join('');
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
 
-  /* ───────────────────────── Hero dot field ───────────────────────── */
+  /* ───────────────────────── Hero smoke ───────────────────────── */
+  // The intro's smoke keeps drifting behind the hero, leaning a little toward the pointer.
 
   const hero = $('#hero');
-  const canvas = $('#dots');
-  const ctx = canvas.getContext('2d');
-  let W = 0, H = 0, DPR = 1, dots = [], dotRGB = '237,237,238';
-  const pointer = { x: -9999, y: -9999, active: false };
-  let heroVisible = true, raf = 0;
-
-  function readDotColor() { dotRGB = getComputedStyle(root).getPropertyValue('--dot').trim() || dotRGB; }
-  function resize() {
-    const r = hero.getBoundingClientRect();
-    DPR = Math.min(2, devicePixelRatio || 1);
-    W = r.width; H = r.height;
-    canvas.width = W * DPR; canvas.height = H * DPR;
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const gap = W < 600 ? 22 : 28;
-    dots = [];
-    for (let y = gap / 2; y < H; y += gap) for (let x = gap / 2; x < W; x += gap) dots.push(x, y);
-    if (reduceMotion) draw(0);
+  const heroSmoke = smokeLayer($('#heroSmoke'), finePointer ? 18 : 10, 0.4, 0.8);   // fainter than the intro: text sits on it
+  const lean = { rx: 0, ry: 0 }, leanTo = { rx: 0, ry: 0 };
+  let heroVisible = true, raf = 0, lastT = 0;
+  function loop(t) {
+    const dt = Math.min(0.05, (t - (lastT || t)) / 1000);
+    lastT = t;
+    lean.rx += (leanTo.rx - lean.rx) * 0.04;
+    lean.ry += (leanTo.ry - lean.ry) * 0.04;
+    if (!root.classList.contains('intro-on')) heroSmoke.draw(dt, lean);   // hidden behind the intro until it ends
+    raf = heroVisible && !document.hidden ? requestAnimationFrame(loop) : 0;
   }
-  function draw(t) {
-    ctx.clearRect(0, 0, W, H);
-    const R = 150;
-    for (let i = 0; i < dots.length; i += 2) {
-      const x = dots[i], y = dots[i + 1];
-      let a = 0.1 + 0.06 * Math.sin(x * 0.012 + y * 0.008 + t * 0.0009);
-      let ox = 0, oy = 0, r = 1;
-      if (pointer.active) {
-        const dx = x - pointer.x, dy = y - pointer.y;
-        const d = Math.hypot(dx, dy);
-        if (d < R) {
-          const f = 1 - d / R;
-          a += f * 0.65; r += f * 1.2;
-          ox = (dx / (d || 1)) * f * 8; oy = (dy / (d || 1)) * f * 8;
-        }
-      }
-      ctx.fillStyle = `rgba(${dotRGB},${a.toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(x + ox, y + oy, r, 0, 6.283); ctx.fill();
-    }
-  }
-  function loop(t) { draw(t); raf = heroVisible && !document.hidden ? requestAnimationFrame(loop) : 0; }
-  function start() { if (!raf && !reduceMotion) raf = requestAnimationFrame(loop); }
+  function start() { if (!raf && !reduceMotion) { lastT = 0; raf = requestAnimationFrame(loop); } }
   new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; if (heroVisible) start(); }).observe(hero);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
-  addEventListener('resize', resize);
+  addEventListener('resize', () => { heroSmoke.resize(); if (reduceMotion) heroSmoke.draw(0, lean); });
   hero.addEventListener('pointermove', (e) => {
     const r = hero.getBoundingClientRect();
-    pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.active = true;
-    hero.style.setProperty('--gx', `${(pointer.x / r.width) * 100}%`);
-    hero.style.setProperty('--gy', `${(pointer.y / r.height) * 100}%`);
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    leanTo.ry = (0.5 - x / r.width) * 60;
+    leanTo.rx = (y / r.height - 0.5) * 30;
+    hero.style.setProperty('--gx', `${Math.round(x - r.width * 0.7)}px`);
+    hero.style.setProperty('--gy', `${Math.round(y - r.height * 0.3)}px`);
   });
-  hero.addEventListener('pointerleave', () => { pointer.active = false; });
-  readDotColor(); resize(); start();
+  hero.addEventListener('pointerleave', () => { leanTo.rx = 0; leanTo.ry = 0; });
+  if (reduceMotion) heroSmoke.draw(0, lean);
+  start();
 
   /* ───────────────────────── Cards, magnets, helix ───────────────────────── */
 
@@ -648,6 +599,15 @@
     });
   }
 
+  // Card art (CSS and SVG animation) runs only while its card is on screen.
+  const artSpy = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      e.target.classList.toggle('live', e.isIntersecting);
+      $$('svg', e.target).forEach((svg) => (e.isIntersecting ? svg.unpauseAnimations() : svg.pauseAnimations()));
+    }
+  }, { rootMargin: '80px 0px' });
+  $$('.card').forEach((card) => artSpy.observe(card));
+
   const helix = $('#helix');
   if (helix) {
     const rungs = 16;
@@ -657,15 +617,14 @@
 
   /* ───────────────────────── Theme ───────────────────────── */
 
-  const systemDark = matchMedia('(prefers-color-scheme: dark)');
-  const currentTheme = () => root.getAttribute('data-theme') || (systemDark.matches ? 'dark' : 'light');
+  // Dark is the default; light only when someone picks it.
+  const currentTheme = () => root.getAttribute('data-theme') || 'dark';
   function setTheme(t) {
     root.setAttribute('data-theme', t);
     try { localStorage.setItem('theme', t); } catch (e) {}
-    readDotColor();
+    $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
   }
   $('#themeBtn').addEventListener('click', () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark'));
-  systemDark.addEventListener('change', readDotColor);
 
   /* ───────────────────────── Quick menu (⌘K) ───────────────────────── */
 
@@ -725,6 +684,6 @@
   if (!/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $('#paletteBtn .kbd').textContent = 'Ctrl K';
 
   /* ───────────────────────── Hello, source reader ───────────────────────── */
-  console.log('%cHey — you read source. 👋', 'font: 600 16px system-ui; color: #c8f542; background:#0b0b0c; padding:6px 10px; border-radius:6px');
+  console.log('%cHey — you read source. 👋', 'font: 600 16px system-ui; color: #e5404b; background:#08080a; padding:6px 10px; border-radius:6px');
   console.log('Built by hand, no frameworks. Say hi: https://www.linkedin.com/in/shailesh-maddikera/');
 })();
