@@ -640,7 +640,6 @@
     { name: 'Contact', hint: 'Section', run: go('contact') },
     { name: 'GitHub', hint: 'Link', run: open('https://github.com/ShaileshMaddikera') },
     { name: 'LinkedIn', hint: 'Link', run: open('https://www.linkedin.com/in/shailesh-maddikera/') },
-    { name: 'Résumé', hint: 'Link', run: open('https://shaileshmaddikera.wixsite.com/shailesh-maddikera-o/resume-1') },
     { name: 'Toggle theme', hint: 'Action', run: () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark') },
     { name: 'Replay intro', hint: 'Action', run: () => playIntro() },
     { name: 'Copy link to this site', hint: 'Action', run: () => navigator.clipboard?.writeText(location.origin + location.pathname).catch(() => {}) },
